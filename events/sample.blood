@@ -248,6 +248,20 @@ priv fn has_signal(e: s2replay.demo.entity.Entity, c: ClassFields) -> bool {
     read_u32(e, c.ground).is_set || read_bool(e, c.ducked) is .Some(_)
 }
 
+/// owner returns the index of the entity that owns the one at an index. That entity need not exist any more.
+pub fn Fields.owner(f: Fields, world: s2replay.demo.World, index: u32) -> Option<u32> {
+    let e: view s2replay.demo.entity.Entity = world.entities.at(index)
+    let .Some(c) = f.classes[e.class.to_u64()] else { return .None }
+    let handle = read_handle(e, c.owner)
+    if handle.is_set { .Some(s2replay.demo.entity.handle_index(handle.value)) } else { .None }
+}
+
+/// team returns the number of the team of the entity at an index, or zero when it has none.
+pub fn Fields.team(f: Fields, world: s2replay.demo.World, index: u32) -> i32 {
+    let e: view s2replay.demo.entity.Entity = world.entities.at(index)
+    if f.classes[e.class.to_u64()] is .Some(c) { read_i32(e, c.team).value } else { 0 }
+}
+
 /// position returns the place of the entity at an index, or nothing when it has none.
 pub fn Fields.position(f: Fields, world: s2replay.demo.World, index: u32) -> Option<s2replay.wire.Vec3> {
     let e: view s2replay.demo.entity.Entity = world.entities.at(index)

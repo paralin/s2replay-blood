@@ -22,6 +22,12 @@ pub fn Extractor.new<S: Sink>(kinds: Kinds, move sink: S) -> Extractor<S> {
     Extractor { sink, kinds }
 }
 
+/// into_sink ends the extractor and returns its sink.
+pub fn Extractor.into_sink<S: Sink>(move c: Extractor<S>) -> S {
+    let Extractor { sink, .. } = move c
+    sink
+}
+
 /// mask_for returns the parts of a demo that some kinds of events come from. Without modifier events the demo never decodes a
 /// modifier. Entities always include the controllers, which tell the players apart.
 pub fn mask_for(kinds: Kinds) -> s2replay.demo.ConsumerMask {

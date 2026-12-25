@@ -12,6 +12,8 @@ priv enum Action {
     Emit,
     /// Analyze writes the analysis of a demo.
     Analyze,
+    /// Timeline writes the timeline of a demo.
+    Timeline,
 }
 
 /// build describes the command line.
@@ -35,6 +37,12 @@ priv fn build() -> blood_cli.App<Action> {
         name: "analyze", usage: "write item and modifier intervals, combat windows and a summary", args_usage: "DEMO", action: .Some(.Analyze),
         flags: [format, gap, events],
     })
+
+    // A viewer reads the timeline as a whole.
+    let step = blood_cli.Flag { name: "track-step", value: .Float64(0.0), usage: "sample the track of each hero every `SECONDS`", default_text: .Some("no tracks") }
+    app.command(.{
+        name: "timeline", usage: "write the match as a MatchTimeline message with half-second columns", args_usage: "DEMO", action: .Some(.Timeline), flags: [step],
+    })
     app
 }
 
@@ -51,6 +59,7 @@ priv fn perform(action: Action, context: blood_cli.Context) needs { std.sys.Fs, 
             .Parse => parse(path)?,
             .Emit => emit(path, is_binary(context)?)?,
             .Analyze => analyze(path, is_binary(context)?, windows(context)?)?,
+            .Timeline => timeline(path, context.float64("track-step"))?,
         }
     } catch {
         s2replay.demo.file.Trouble { message } => fail blood_cli.ExitError { message },
