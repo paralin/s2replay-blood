@@ -10,6 +10,8 @@ pub struct ConsumerMask {
     pub classes: Vec<str> = []
     /// class_prefixes holds the starts of further class names, such as CCitadel_Ability.
     pub class_prefixes: Vec<str> = []
+    /// class_parts holds texts that occur anywhere in further class names, such as Ability.
+    pub class_parts: Vec<str> = []
     /// is_every_class asks for the values of all classes.
     pub is_every_class: bool = false
     /// is_modifiers asks for the modifiers on entities.
@@ -34,14 +36,16 @@ pub fn ConsumerMask.all() -> ConsumerMask {
 
 /// wants_entities says whether the mask asks for any class. Without one the demo does not follow entities at all.
 pub fn ConsumerMask.wants_entities(m: ConsumerMask) -> bool {
-    m.is_every_class || !m.classes.is_empty() || !m.class_prefixes.is_empty()
+    m.is_every_class || !m.classes.is_empty() || !m.class_prefixes.is_empty() || !m.class_parts.is_empty()
 }
 
 /// wants_class says whether the mask asks for a class.
 pub fn ConsumerMask.wants_class(m: ConsumerMask, name: str) -> bool {
+    // Any one of the lists is enough.
     if m.is_every_class { return true }
     for wanted in m.classes { if wanted == name { return true } }
     for prefix in m.class_prefixes { if name.starts_with(prefix) { return true } }
+    for part in m.class_parts { if name.contains(part) { return true } }
     false
 }
 

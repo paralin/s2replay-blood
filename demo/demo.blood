@@ -28,6 +28,7 @@ pub fn Demo.push<C: Consumer>(mut d: Demo, bytes: [u8], mut c: C) -> Flow fails 
     if d.is_stopped { return .Stop }
     d.commands.push(bytes)
     while d.commands.next()? is .Some(command) {
+        d.world.clock.command = command.tick
         if command.tick != PRE_GAME_TICK { d.world.clock.tick = command.tick }
 
         // Unpacking is most of the work for a command that nobody reads.

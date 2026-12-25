@@ -62,7 +62,8 @@ priv fn number(e: Entity, slot: Slot, lane: u64) -> Option<Number> {
     }
 }
 
-/// tick returns the tick of the last write of a value. A value from the class baseline has tick zero.
+/// tick returns the tick of the last write of a value. A value from the class baseline has tick zero, and
+/// one from a command before the first tick has every bit set.
 pub fn Entity.tick(e: Entity, slot: Slot) -> Option<u32> {
     .Some(e.state.cells[find_cell(e.state, slot)?].tick)
 }

@@ -114,8 +114,7 @@ priv fn put_entities<C: Consumer>(
     mut w: World, message: [u8], tick: u32, mut c: C,
 ) fails { s2replay.wire.Error, proto.Error, s2replay.demo.entity.Error } {
     let frame = s2replay.demo.entity.Frame.open(message)?
-    let at = if tick == PRE_GAME_TICK { 0u32 } else { tick }
-    while w.entities.next(mut w.classes, w.schema, mut frame, message, at)? is .Some((index, change)) { c.on_entity(w, index, change) }
+    while w.entities.next(mut w.classes, w.schema, mut frame, message, tick)? is .Some((index, change)) { c.on_entity(w, index, change) }
 }
 
 /// unwrap_message passes on the user message inside an encoded CSVCMsg_UserMessage.
