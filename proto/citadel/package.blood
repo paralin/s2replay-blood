@@ -2,7 +2,7 @@
 Package {
     name: "s2replay.pb.citadel"
     deps: [
-        Dep { name: "s2replay.pb.engine", source: .Path { path: "../engine" } }
+        Dep { name: "s2replay.pb.engine", caps: [] }
         Dep { name: "proto", source: .Blood, caps: [] }
     ]
     caps: []
