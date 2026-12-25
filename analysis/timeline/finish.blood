@@ -51,18 +51,18 @@ priv fn publish(
     out.projectiles.retain { x => lookup(numbers, x.player) != NOBODY }
 
     // Give the rest their new numbers.
-    for i in 0..out.hits.len() {
-        out.hits[i].attacker = lookup(numbers, out.hits[i].attacker)
-        out.hits[i].victim = lookup(numbers, out.hits[i].victim)
+    for hit in mut out.hits {
+        hit.attacker = lookup(numbers, hit.attacker)
+        hit.victim = lookup(numbers, hit.victim)
     }
-    for i in 0..out.casts.len() { out.casts[i].player = lookup(numbers, out.casts[i].player) }
-    for i in 0..out.ability_casts.len() { out.ability_casts[i].player = lookup(numbers, out.ability_casts[i].player) }
-    for i in 0..out.purchases.len() { out.purchases[i].player = lookup(numbers, out.purchases[i].player) }
-    for i in 0..out.melees.len() { out.melees[i].player = lookup(numbers, out.melees[i].player) }
-    for i in 0..out.parries.len() { out.parries[i].player = lookup(numbers, out.parries[i].player) }
-    for i in 0..out.stuns.len() { out.stuns[i].player = lookup(numbers, out.stuns[i].player) }
+    for x in mut out.casts { x.player = lookup(numbers, x.player) }
+    for x in mut out.ability_casts { x.player = lookup(numbers, x.player) }
+    for x in mut out.purchases { x.player = lookup(numbers, x.player) }
+    for x in mut out.melees { x.player = lookup(numbers, x.player) }
+    for x in mut out.parries { x.player = lookup(numbers, x.player) }
+    for x in mut out.stuns { x.player = lookup(numbers, x.player) }
 
     // Projectiles come last.
-    for i in 0..out.projectiles.len() { out.projectiles[i].player = lookup(numbers, out.projectiles[i].player) }
+    for x in mut out.projectiles { x.player = lookup(numbers, x.player) }
     out
 }

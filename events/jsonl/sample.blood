@@ -6,26 +6,15 @@ priv const AXES: [str; 3] = ["_x", "_y", "_z"]
 /// AXIS_TICKS holds the ends of the names of members with the tick of one part of a vector.
 priv const AXIS_TICKS: [str; 3] = ["_x_tick", "_y_tick", "_z_tick"]
 
-/// is_zero says whether a value is the zero of its type.
-priv fn is_zero(value: Value) -> bool {
-    match value {
-        .Unsigned(v) => v == 0,
-        .Signed(v) => v == 0,
-        .Float(v) => v == 0.0,
-        .Double(v) => v == 0.0,
-        .Flag(v) => !v,
-    }
-}
-
 /// put_nonzero writes a member unless its value is zero.
-priv fn put_nonzero(mut w: s2replay.json.Writer, prefix: str, name: str, suffix: str, value: Value) {
-    if is_zero(value) { return }
+priv fn put_nonzero(mut w: s2replay.json.Writer, prefix: str, name: str, suffix: str, value: s2replay.json.Value) {
+    if value.is_zero() { return }
     w.key_around(prefix, name, suffix)
-    put_value(mut w, value)
+    w.value(value)
 }
 
 /// put_reading writes a value, its tick and whether the entity has it, each unless it is zero.
-priv fn put_reading(mut w: s2replay.json.Writer, name: str, value: Value, tick: u32, is_set: bool) {
+priv fn put_reading(mut w: s2replay.json.Writer, name: str, value: s2replay.json.Value, tick: u32, is_set: bool) {
     put_nonzero(mut w, "", name, "", value)
     put_nonzero(mut w, "", name, "_tick", .Unsigned(tick.to_u64()))
     put_nonzero(mut w, "has_", name, "", .Flag(is_set))
@@ -39,7 +28,7 @@ priv fn put_link(mut w: s2replay.json.Writer, name: str, link: s2replay.events.R
 }
 
 /// put_axes writes a member for each axis unless its value is zero.
-priv fn put_axes(mut w: s2replay.json.Writer, prefix: str, name: str, ends: [str], values: [Value; 3]) {
+priv fn put_axes(mut w: s2replay.json.Writer, prefix: str, name: str, ends: [str], values: [s2replay.json.Value; 3]) {
     for i in 0u64..3 { put_nonzero(mut w, prefix, name, ends[i], values[i]) }
 }
 
@@ -51,7 +40,7 @@ priv fn put_source(mut w: s2replay.json.Writer, name: str, axis: u64, field: str
 }
 
 /// ticks_of returns the ticks of three numbers as values.
-priv fn ticks_of(t: s2replay.events.Triple) -> [Value; 3] {
+priv fn ticks_of(t: s2replay.events.Triple) -> [s2replay.json.Value; 3] {
     [.Unsigned(t.ticks[0].to_u64()), .Unsigned(t.ticks[1].to_u64()), .Unsigned(t.ticks[2].to_u64())]
 }
 
@@ -70,7 +59,7 @@ priv fn put_camera(mut w: s2replay.json.Writer, s: s2replay.events.Sample) {
     // Two more lists say where they come from.
     w.key("camera_angles_source_fields")
     w.open_list()
-    for axis in 0u64..3 { w.str(s.camera_source(axis)) }
+    for axis in 0u64..3 { w.str(s.camera.camera_field(axis)) }
     w.close_list()
     w.key("has_camera_angles")
     w.open_list()
@@ -82,11 +71,11 @@ priv fn put_camera(mut w: s2replay.json.Writer, s: s2replay.events.Sample) {
 priv fn put_vectors(mut w: s2replay.json.Writer, s: s2replay.events.Sample) {
     // The place always has its numbers.
     let (p, f, v) = (s.position, s.facing, s.velocity)
-    put_all(mut w, [("position_x", .Float(p.values[0])), ("position_y", .Float(p.values[1])), ("position_z", .Float(p.values[2]))])
+    w.members([("position_x", .Float(p.values[0])), ("position_y", .Float(p.values[1])), ("position_z", .Float(p.values[2]))])
     put_axes(mut w, "", "position", AXIS_TICKS, ticks_of(p))
-    for i in 0u64..3 { put_source(mut w, "position", i, s.position_source(i)) }
-    for i in 0u64..3 { put_source(mut w, "facing", i, s.facing_source(i)) }
-    for i in 0u64..3 { put_source(mut w, "velocity", i, s.velocity_source(i)) }
+    for i in 0u64..3 { put_source(mut w, "position", i, s.position.position_field(i)) }
+    for i in 0u64..3 { put_source(mut w, "facing", i, s.facing.facing_field(i)) }
+    for i in 0u64..3 { put_source(mut w, "velocity", i, s.velocity.velocity_field(i)) }
 
     // The other two leave out what is zero.
     put_axes(mut w, "", "facing", AXES, [.Float(f.values[0]), .Float(f.values[1]), .Float(f.values[2])])
@@ -104,13 +93,13 @@ priv fn put_sample(mut w: s2replay.json.Writer, s: s2replay.events.Sample, class
     // The entity comes behind the camera and the life state.
     put_camera(mut w, s)
     put_reading(mut w, "life_state", .Unsigned(s.life_state.value.to_u64()), s.life_state.tick, s.life_state.is_set)
-    put_all(mut w, [("tick", .Unsigned(e.tick.to_u64())), ("game_time", .Double(e.seconds)), ("entity", .Signed(e.entity.to_i64()))])
+    w.members([("tick", .Unsigned(e.tick.to_u64())), ("game_time", .Double(e.seconds)), ("entity", .Signed(e.entity.to_i64()))])
     put_nonzero(mut w, "", "entity_serial", "", .Unsigned(s.serial.to_u64()))
-    put_all(mut w, [("class_id", .Unsigned(s.class.to_u64()))])
-    put_text(mut w, "class_name", class_name)
+    w.members([("class_id", .Unsigned(s.class.to_u64()))])
+    w.text("class_name", class_name)
 
     // Health and shield come before the ticks of both.
-    put_all(mut w, [
+    w.members([
         ("health", .Float(s.health.value)), ("max_health", .Float(s.max_health.value)), ("shield", .Float(s.shield.value)),
         ("max_shield", .Float(s.max_shield.value)),
     ])
@@ -125,7 +114,7 @@ priv fn put_sample(mut w: s2replay.json.Writer, s: s2replay.events.Sample, class
     put_nonzero(mut w, "", "hero_id", "_tick", .Unsigned(s.hero_id.tick.to_u64()))
     put_nonzero(mut w, "", "team", "", .Signed(s.team.value.to_i64()))
     put_nonzero(mut w, "", "team", "_tick", .Unsigned(s.team.tick.to_u64()))
-    put_all(mut w, [
+    w.members([
         ("has_health", .Flag(s.health.is_set)), ("has_shield", .Flag(s.shield.is_set)), ("has_position", .Flag(s.position.is_whole())),
         ("has_hero_id", .Flag(s.hero_id.is_set)), ("has_team", .Flag(s.team.is_set)),
     ])
@@ -172,7 +161,7 @@ priv fn put_details(mut w: s2replay.json.Writer, s: s2replay.events.Sample) {
     put_reading(mut w, "denies", .Signed(s.denies.value.to_i64()), s.denies.tick, s.denies.is_set)
     put_reading(mut w, "kill_streak", .Signed(s.kill_streak.value.to_i64()), s.kill_streak.tick, s.kill_streak.is_set)
     put_reading(mut w, "hero_damage", .Signed(s.hero_damage.value.to_i64()), s.hero_damage.tick, s.hero_damage.is_set)
-    put_all(mut w, [("grounded", .Flag(s.grounded ?? false)), ("crouching", .Flag(s.crouching ?? false))])
+    w.members([("grounded", .Flag(s.grounded ?? false)), ("crouching", .Flag(s.crouching ?? false))])
     put_nonzero(mut w, "has_", "grounded", "", .Flag(s.grounded is .Some(_)))
     put_nonzero(mut w, "has_", "crouching", "", .Flag(s.crouching is .Some(_)))
 }

@@ -101,41 +101,6 @@ priv const FACING_FIELDS: [str; 2] = ["m_angEyeAngles", "CBodyComponent.m_skelet
 /// VELOCITY_FIELD is the field with the velocity.
 priv const VELOCITY_FIELD: str = "m_vecVelocity"
 
-/// camera_source returns the name of the field that an angle of the camera came from, or no text.
-pub fn Sample.camera_source(s: Sample, axis: u64) -> str {
-    match s.camera.sources[axis] {
-        0 => "",
-        SOURCE_AXIS => "$CAMERA_FIELD${ANGLE_AXES[axis]}",
-        _ => CAMERA_FIELD,
-    }
-}
-
-/// facing_source returns the name of the field that an angle of the view came from, or no text.
-pub fn Sample.facing_source(s: Sample, axis: u64) -> str {
-    match s.facing.sources[axis] {
-        0 => "",
-        SOURCE_AXIS => "${FACING_FIELDS[0]}${ANGLE_AXES[axis]}",
-        whole => FACING_FIELDS[whole.to_u64() - 1].clone(),
-    }
-}
-
-/// velocity_source returns the name of the field that a part of the velocity came from, or no text.
-pub fn Sample.velocity_source(s: Sample, axis: u64) -> str {
-    match s.velocity.sources[axis] {
-        0 => "",
-        SOURCE_AXIS => "$VELOCITY_FIELD${VECTOR_AXES[axis]}",
-        _ => VELOCITY_FIELD,
-    }
-}
-
-/// position_source returns the names of the two fields that a part of the place came from, or no text.
-pub fn Sample.position_source(s: Sample, axis: u64) -> str {
-    if !s.position.has[axis] { return "" }
-    let from = s.position.sources[axis].to_u64()
-    let letter = PLACE_AXES[axis]
-    "${ORIGINS[from / 4]}.m_cell$letter+${ORIGINS[from % 4]}.m_vec$letter"
-}
-
 /// read_u32 returns the first of some fields that the entity has.
 priv fn read_u32(e: s2replay.demo.entity.Entity, p: Pick) -> Reading<u32> {
     for (slot, _) in p.slots { if e.u32(slot) is .Some(value) { return Reading { value, tick: e.tick(slot) ?? 0, is_set: true } } }

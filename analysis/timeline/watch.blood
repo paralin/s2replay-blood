@@ -49,7 +49,6 @@ priv struct Pawn {
 }
 
 /// Fist is a melee ability. Each attack gives it a new time and kind.
-@derive(Copy)
 priv struct Fist {
     /// entity is the index of the ability.
     priv entity: u32
@@ -66,7 +65,6 @@ priv struct Fist {
 }
 
 /// Guard is a parry ability. A parry that succeeds gives it an end behind its start.
-@derive(Copy)
 priv struct Guard {
     /// entity is the index of the ability.
     priv entity: u32
@@ -178,19 +176,18 @@ priv fn look(mut w: Watch, mut out: s2replay.pb.analysis.MatchTimeline, world: s
     // One look serves the whole command.
     let .Some(now) = w.due else { return }
     w.due = .None
-    for i in 0..w.fists.len() {
-        let fist = w.fists[i]
+    for fist in mut w.fists {
         if !world.entities.has(fist.entity) || world.entities.at(fist.entity).class != fist.class { continue }
         let e: view s2replay.demo.entity.Entity = world.entities.at(fist.entity)
         let triggered = e.f32(fist.time_slot) ?? 0.0
         if !(triggered > fist.triggered) { continue }
-        w.fists[i].triggered = triggered
+        fist.triggered = triggered
         let kind = if fist.kind_slot is .Some(slot) { e.i32(slot) ?? 0 } else { 0 }
         out.melees.push(s2replay.pb.analysis.TimelineMelee {
             seconds: now, player: fist.player, kind: s2replay.pb.analysis.TimelineMeleeKind.from_i32(kind),
         })
     }
-    for i in 0..w.guards.len() { settle(mut w.guards[i], mut out, world, now) }
+    for guard in mut w.guards { settle(mut guard, mut out, world, now) }
 
     // A stun lasts from the first look that shows it to the first that does not.
     for i in 0..std.num.min(w.known, w.pawns.len()) {

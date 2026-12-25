@@ -53,3 +53,18 @@ test "texts escape html only in its dialect" {
     assert written(.Html) { mut w => w.str("a<b>&\u{2028}\u{2029}é") } == "\"a\\u003cb\\u003e\\u0026\\u2028\\u2029é\""
     assert written(.Plain) { mut w => w.base64([1, 2, 3, 4]) } == "\"AQIDBA==\""
 }
+
+test "members keep the type of each value" {
+    let text = written(.Plain) { mut w =>
+        w.open()
+        w.members([("a", .Unsigned(1)), ("b", .Signed(-2)), ("c", .Float(0.1)), ("d", .Double(0.1)), ("e", .Flag(false))])
+        w.text("f", "x")
+        w.close()
+    }
+    assert text == "{\"a\":1,\"b\":-2,\"c\":0.1,\"d\":0.1,\"e\":false,\"f\":\"x\"}"
+}
+
+test "a float that is not finite becomes zero in a value" {
+    assert written(.Plain) { mut w => w.value(.Float(1.0 / 0.0)) } == "0"
+    assert Value.is_zero(.Signed(0)) && Value.is_zero(.Flag(false)) && !Value.is_zero(.Float(0.5))
+}

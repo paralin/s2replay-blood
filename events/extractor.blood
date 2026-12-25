@@ -28,6 +28,11 @@ pub fn Extractor.into_sink<S: Sink>(move c: Extractor<S>) -> S {
     sink
 }
 
+/// player_slot returns the slot of the player behind an entity, or minus one.
+pub fn Extractor.player_slot<S: Sink>(c: Extractor<S>, entity: u32) -> i32 {
+    slot_of(c.roster, entity.to_i32())
+}
+
 /// mask_for returns the parts of a demo that some kinds of events come from. Without modifier events the demo never decodes a
 /// modifier. Entities always include the controllers, which tell the players apart.
 pub fn mask_for(kinds: Kinds) -> s2replay.demo.ConsumerMask {
