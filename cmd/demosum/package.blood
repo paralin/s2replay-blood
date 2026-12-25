@@ -1,0 +1,11 @@
+/// demosum prints counts and checksums of everything that the demo package reads from a file.
+Package {
+    name: "demosum"
+    entry: "demosum.main"
+    deps: [
+        Dep { name: "s2replay.demo", caps: [] }
+        Dep { name: "s2replay.demo.entity", caps: [] }
+        Dep { name: "s2replay.pb.citadel", caps: [] }
+    ]
+    caps: [.Env, .Fs, .Stdio]
+}
