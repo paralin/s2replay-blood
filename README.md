@@ -41,15 +41,17 @@ timelines, exact-tick runback snapshots, and cut `.dem` clips.
 
 - **First-principles hot path**: Compiles sendtable field paths into flat slot
   indices, uses table-driven Huffman field-path decoding and reusable scratch
-  buffers, and skips decoding entity classes, fields, or modifier queues that
-  the active consumer does not request.
+  buffers, and skips decoding the entity classes, messages, string tables, and
+  modifier queues that the active consumer does not request. A wanted class is
+  decoded whole: the mask does not select single fields.
 - **Single-pass streaming**: Reads one outer `PBDEMS2` command at a time and
   feeds events directly into streaming interval analysis, match timeline
-  builders, or moment/clip scanners with bounded memory regardless of match
-  length.
+  builders, or moment/clip scanners. Events, intervals, and clips take bounded
+  memory regardless of match length, and a timeline grows only with its result.
 - **Wire-compatible outputs**: Emits Deadlock `MatchTimeline`, `ReplayEvent`,
   and analysis Protobuf/JSONL outputs compatible with downstream tooling while
-  allowing cleaner internal Blood APIs.
+  allowing cleaner internal Blood APIs. [Differences from the Go library](#differences-from-the-go-library)
+  lists every deliberate exception.
 - **Clean narrowing package hierarchy**: Pure `caps: []` wire, container,
   entity, event, and analysis packages with thin filesystem/CLI adapters built
   on [aperturerobotics/blood-cli](https://github.com/aperturerobotics/blood-cli).
@@ -63,10 +65,11 @@ timelines, exact-tick runback snapshots, and cut `.dem` clips.
 | --- | --- |
 | `proto/**` | Reflect-free Blood Protobuf codecs for Source 2 demo/net/user messages, `ReplayEvent`, `Analysis`, and `MatchTimeline`. |
 | `wire/` | Bit reader, Snappy block decompressor, Huffman field-path decoder, and Source 2 quantized float codecs (`caps: []`). |
-| `demo/` | Streaming `PBDEMS2` container reader, string tables, sendtable compiler, flat-slot entity store, and selective class/field masks (`caps: []`). |
-| `events/` | Deadlock event attribution (damage, neutral camp damage, kills, abilities, purchases, modifiers, troopers, projectiles, match clock) (`caps: []`). |
-| `analysis/` | Streaming interval analyzer, fixed-step `MatchTimeline` builder, exact-tick runback facts, world census, and segment/teamfight evidence (`caps: []`). |
-| `clip/` | `PBDEMS2` tick-range cutter, demo joiner, fingerprint, and camera-stripper (`caps: []` core + thin `.Fs` adapter). |
+| `demo/` | Streaming `PBDEMS2` container reader, string tables, sendtable compiler, flat-slot entity store, and selective class, message, and table masks (`caps: []`). `demo/names` has the schema's names, and `demo/file` is the `.Fs` adapter. |
+| `events/` | Deadlock event attribution (damage, neutral camp damage, kills, abilities, purchases, modifiers, troopers, projectiles, match clock), with JSON Lines in `events/jsonl` (`caps: []`). |
+| `analysis/` | Streaming interval analyzer, fixed-step `MatchTimeline` builder (`timeline`), exact-tick runback facts (`runback`), and world census and segment/teamfight evidence (`evidence`) (`caps: []`). |
+| `clip/` | `PBDEMS2` tick-range cutter, demo joiner, fingerprint, and camera-stripper (`caps: []` core + thin `.Fs` adapter in `clip/file`). |
+| `json/`, `digest/` | JSON writer, and a SHA-256 that names demo files. Nobody has reviewed the digest for security, so use it for no secret and no signature (`caps: []`). |
 | `cmd/**` | Command-line tools (`s2replay`, `democlip`, `demolayout`, `demomoments`, `runback-facts`) on `blood-cli`. |
 
 ## Getting started
@@ -101,7 +104,48 @@ s2replay emit --format pb match.dem > events.pb
 
 # Stream inventory intervals, modifier intervals, and optional combat windows
 s2replay analyze --format jsonl --combat-gap 8 --combat-events damage,modifier match.dem
+
+# Write the whole match as one MatchTimeline message, with a track of each hero
+s2replay timeline --track-step 0.1 match.dem > timeline.pb
+
+# Print the world at one tick, or at a time on the match clock
+runback-facts --demo match.dem --tick 63280
+runback-facts --demo match.dem --clock 600
 ```
+
+### Cut and inspect demos
+
+```sh
+# Join two ranges of ticks into one demo that the game plays from its start
+democlip -o clip.dem --strip-camera match.dem:60000-60500 match.dem:120000-
+
+# Compare the send tables and classes of demos. Only equal ones can be joined
+democlip --fingerprint a.dem b.dem
+
+# List the commands of a demo, and the messages in a range of ticks
+demolayout match.dem 100-120
+
+# Find chat, kills, streaks, shots, parries and game states worth a clip
+demomoments match.dem
+```
+
+## Differences from the Go library
+
+- **Position samples**: The Go library also reads message 145, a particle
+  message, as the position of a hero. This library does not, so it leaves out
+  the few false samples that result.
+- **Kill streaks**: A streak of a pawn that no player is known for has the
+  player slot -1.
+- **Numbers**: A value that is not finite becomes zero outside entity samples,
+  because JSON has no form for it.
+- **Runback facts**: Open modifiers stand in the order of their start tick and
+  then their subclass.
+- **Clips**: `democlip` refuses a range without commands, and it writes the
+  output file only when the whole clip succeeds.
+- **Moments**: `demomoments` measures the distance of a parry at its own tick,
+  and it reports every game state even when the game replaces the entity that
+  holds it.
+- **Flags**: Long flags take two dashes.
 
 ## License
 
