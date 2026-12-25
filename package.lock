@@ -1,6 +1,13 @@
 Lock {
   deps: [
     LockedDep {
+      name: "blood_cli"
+      url: "https://github.com/aperturerobotics/blood-cli.git"
+      version: "0.1.0"
+      commit: "195a945201279273b8f2ed961a597d071dcd790c"
+      hash: "blake3:cb134841d68b2e9d4ecffd41147d8192e5237bbb4703e9397b441eb4f75fff50"
+    }
+    LockedDep {
       name: "proto"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
