@@ -1,0 +1,4 @@
+/// The packages that a bare command covers. Everything under proto and wire is pure: no capabilities.
+Workspace {
+    members: ["proto/**", "wire", "cmd/**"]
+}

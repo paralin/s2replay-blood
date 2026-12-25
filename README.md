@@ -22,7 +22,7 @@
 ---
 
 > **Experimental:** This repository (`paralin/s2replay-blood`) is an active,
-> experimental rewrite of [s2replay](https://github.com/paralin/s2replay) in
+> experimental Blood version of [s2replay](https://github.com/paralin/s2replay) in
 > the [Blood](https://github.com/anomalyco/blood) programming language
 > (`v0.0.19+`). Rather than a 1:1 Go translation, it redesigns the parser and
 > analysis pipeline from first principles around how Deadlock replay consumers

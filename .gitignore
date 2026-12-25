@@ -1,0 +1,5 @@
+.blood/
+.tmp/
+.DS_Store
+*.dem
+*.dem.bz2
