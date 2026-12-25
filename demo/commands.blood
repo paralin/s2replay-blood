@@ -15,8 +15,17 @@ priv const PACKED: u64 = 64
 /// PRE_GAME_TICK is the tick of commands from before the first tick.
 pub const PRE_GAME_TICK: u32 = 0xffff_ffff
 
+/// DEM_STOP is the command that ends a demo.
+pub const DEM_STOP: u32 = 0
+
 /// DEM_FILE_HEADER is the command with the name of the map and the build.
 pub const DEM_FILE_HEADER: u32 = 1
+
+/// DEM_FILE_INFO is the command with the length of the demo and the result of the match.
+pub const DEM_FILE_INFO: u32 = 2
+
+/// DEM_SYNC_TICK is the command that ends the signon.
+pub const DEM_SYNC_TICK: u32 = 3
 
 /// DEM_SEND_TABLES is the command with the layouts of the entities.
 pub const DEM_SEND_TABLES: u32 = 4
@@ -42,21 +51,6 @@ pub const DEM_SPAWN_GROUPS: u32 = 15
 /// DEM_RECOVERY is the command with the spawn group that a player loads first.
 pub const DEM_RECOVERY: u32 = 18
 
-/// Command is one record of a demo. Commands.payload gives its bytes until the next push.
-@derive(Copy, Eq, Show)
-pub struct Command {
-    /// kind is the number of the command, without the flag of compression.
-    pub kind: u32
-    /// tick is the tick that the command belongs to, or PRE_GAME_TICK.
-    pub tick: u32
-    /// is_packed says whether the stream holds the payload compressed.
-    pub is_packed: bool
-    /// from is the first byte of the payload in the buffer.
-    priv from: u64
-    /// to is the byte behind the payload.
-    priv to: u64
-}
-
 /// Commands cuts a stream of bytes into the commands of a demo. It holds only the bytes that no command has used yet, and it
 /// reserves nothing for a size that the stream only announces.
 pub struct Commands {
@@ -64,6 +58,8 @@ pub struct Commands {
     priv input: std.bytes.Bytes = std.bytes.Bytes.new()
     /// at is the place of the next command in input.
     priv at: u64 = 0
+    /// dropped is the number of bytes of the stream before input.
+    priv dropped: u64 = 0
     /// has_header says whether the header was read.
     priv has_header: bool = false
     /// unpacked holds the last payload that was compressed.
@@ -78,6 +74,7 @@ pub fn Commands.new() -> Commands {
 /// push adds the next bytes of the stream. It ends the use of every command from before.
 pub fn Commands.push(mut c: Commands, bytes: [u8]) {
     c.input.consume(c.at)
+    c.dropped += c.at
     c.at = 0
     c.input.push_bytes(bytes)
 }
@@ -95,6 +92,7 @@ pub fn Commands.next(mut c: Commands) -> Option<Command> fails { Error } {
 
     // Three numbers precede the payload.
     let at = c.at
+    let start = c.dropped + at
     let .Some(kind) = uvarint(input, mut at)? else { return .None }
     let .Some(tick) = uvarint(input, mut at)? else { return .None }
     let .Some(size) = uvarint(input, mut at)? else { return .None }
@@ -104,7 +102,12 @@ pub fn Commands.next(mut c: Commands) -> Option<Command> fails { Error } {
     // Wait for the whole payload.
     if input.len() - at < size { return .None }
     c.at = at + size
-    .Some(Command { kind: (kind & ~PACKED).to_u32(), tick: tick.to_u32(), is_packed: kind & PACKED != 0, from: at, to: at + size })
+    .Some(Command { kind: (kind & ~PACKED).to_u32(), tick: tick.to_u32(), is_packed: kind & PACKED != 0, start, from: at, to: at + size })
+}
+
+/// stored returns the bytes of the last command as the stream holds them.
+pub fn Commands.stored(c: Commands, command: Command) -> [u8] {
+    c.input.view_range(command.from, command.to)
 }
 
 /// payload returns the bytes of the last command, and unpacks them first when they are compressed.

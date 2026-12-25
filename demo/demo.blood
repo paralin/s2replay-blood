@@ -44,6 +44,12 @@ pub fn Demo.push<C: Consumer>(mut d: Demo, bytes: [u8], mut c: C) -> Flow fails 
     .Continue
 }
 
+/// into_world ends the demo and returns its state.
+pub fn Demo.into_world(move d: Demo) -> World {
+    let Demo { world, .. } = move d
+    world
+}
+
 /// finish says whether the stream ended behind a command. A demo that the consumer stopped is complete.
 pub fn Demo.finish(d: Demo) fails { Error } {
     if !d.is_stopped { d.commands.finish()? }
