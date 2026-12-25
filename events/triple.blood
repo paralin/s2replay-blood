@@ -1,0 +1,24 @@
+namespace s2replay.events
+
+/// Triple is a reading of three numbers, each with a tick and a source of its own.
+@derive(Copy, Eq, Show)
+pub struct Triple {
+    /// values holds the numbers.
+    pub values: [f32; 3] = [0.0; 3]
+    /// ticks holds the ticks of their last writes.
+    pub ticks: [u32; 3] = [0; 3]
+    /// has says which of them the entity has.
+    pub has: [bool; 3] = [false; 3]
+    /// sources says which field each came from, as the function that names it counts them.
+    priv sources: [u8; 3] = [0; 3]
+}
+
+/// is_whole says whether the entity has all three numbers.
+pub fn Triple.is_whole(t: Triple) -> bool {
+    t.has[0] && t.has[1] && t.has[2]
+}
+
+/// is_empty says whether the entity has none of the numbers.
+pub fn Triple.is_empty(t: Triple) -> bool {
+    !(t.has[0] || t.has[1] || t.has[2])
+}

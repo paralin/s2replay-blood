@@ -1,4 +1,4 @@
-/// The packages that a bare command covers. Everything under proto, wire and demo is pure: no capabilities.
+/// The packages that a bare command covers. Only demo/file and the commands need capabilities.
 Workspace {
-    members: ["proto/**", "wire", "demo", "demo/*", "cmd/**"]
+    members: ["proto/**", "wire", "json", "demo", "demo/*", "events", "events/*", "cmd/**"]
 }
