@@ -41,12 +41,36 @@ priv fn add_packet(mut file: Vec<u8>, tick: u32, messages: Vec<(u32, Vec<u8>)>) 
     let packet = s2replay.pb.engine.CDemoPacket {}
     packet.data = .Some(w.finish())
 
-    // A command holds its number, its tick and its length.
-    let payload = s2replay.pb.engine.CDemoPacket.encode(packet)
-    push_varint(mut file, 7)
+    add_command(mut file, 7, tick, s2replay.pb.engine.CDemoPacket.encode(packet))
+}
+
+/// add_command appends a command.
+priv fn add_command(mut file: Vec<u8>, kind: u64, tick: u32, payload: Vec<u8>) {
+    push_varint(mut file, kind)
     push_varint(mut file, tick.to_u64())
     push_varint(mut file, payload.len())
     file.push_bytes(payload[0..payload.len()])
+}
+
+/// add_modifier appends a full packet whose only entry adds, changes or ends the modifier at index zero.
+priv fn add_modifier(mut file: Vec<u8>, tick: u32, is_removal: bool) {
+    // The entry names the modifier by its serial number.
+    let entry = s2replay.pb.citadel.CModifierTableEntry {}
+    entry.entry_type = .Some(if is_removal { .Removed } else { .Active })
+    entry.serial_number = .Some(5)
+    let item = s2replay.pb.engine.CDemoStringTables_items_t {}
+    item.str = .Some("0")
+    item.data = .Some(s2replay.pb.citadel.CModifierTableEntry.encode(entry))
+
+    // A full packet repeats the string tables.
+    let table = s2replay.pb.engine.CDemoStringTables_table_t {}
+    table.table_name = .Some("ActiveModifiers")
+    table.items.push(item)
+    let tables = s2replay.pb.engine.CDemoStringTables {}
+    tables.tables.push(table)
+    let full = s2replay.pb.engine.CDemoFullPacket {}
+    full.string_table = .Some(tables)
+    add_command(mut file, 13, tick, s2replay.pb.engine.CDemoFullPacket.encode(full))
 }
 
 /// record plays some packets and returns what a sink got.
@@ -109,6 +133,17 @@ test "a mask holds no modifiers unless they are asked for" {
     assert mask_for(Kinds.of([.Modifier])).is_modifiers
     assert mask_for(Kinds.of([.Damage])).messages.has(DAMAGE)
     assert !mask_for(Kinds.of([.Damage])).messages.has(BOSS_KILLED)
+}
+
+test "each change of a modifier arrives once, and only when it is asked for" {
+    let packets: Vec<u8> = []
+    add_modifier(mut packets, 1, false)
+    add_modifier(mut packets, 2, false)
+    add_modifier(mut packets, 3, true)
+    let (changes, _) = record(Kinds.of([.Modifier]), packets)?
+    assert changes == "modifier@1:-1[] | modifier@2:-1[] | modifier@3:-1[] | "
+    let (others, _) = record(Kinds.of([.Damage]), packets)?
+    assert others == "| | | "
 }
 
 test "a class has the first role that its name fits" {

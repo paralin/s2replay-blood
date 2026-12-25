@@ -50,6 +50,26 @@ test "damage goes to the column of its target" {
     assert out.hits.is_empty()
 }
 
+test "neutral damage is the part of farm damage that camps take" {
+    // Two heroes share a camp, one of them also hits a trooper, and then nobody farms for a step.
+    let t = with_players([2, 3])
+    let hits: Vec<(f64, i32, u32, i32)> = [
+        (0.1, 10, 6, 7), (0.2, 10, 6, 4), (0.3, 10, 4, 5), (0.4, 11, 6, 9), (1.1, 11, 4, 8), (1.2, 10, 6, 3), (1.6, 10, 8, 2),
+    ]
+    for (seconds, attacker, victim_class, amount) in hits { send(mut t, seconds, hit(attacker, 99, victim_class, amount)) }
+
+    // Damage by the camp, or by nobody known, is not the hero's.
+    send(mut t, 1.7, hit(99, 10, 1, 50))
+    send(mut t, 1.8, hit(-1, 99, 6, 50))
+    let shown = t.snapshot()
+    let out = t.finish()
+    assert out == shown
+    assert out.players[0].farm_damage == [16, 0, 3, 0]
+    assert out.players[0].neutral_damage == [11, 0, 3, 0]
+    assert out.players[1].farm_damage == [9, 0, 8, 0]
+    assert out.players[1].neutral_damage == [9, 0, 0, 0]
+}
+
 test "a hit counts between enemies only" {
     let t = with_players([2, 3, 2])
     send(mut t, 0.1, hit(10, 11, 1, 40))
