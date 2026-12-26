@@ -21,14 +21,14 @@ priv fn build() -> blood_cli.App<Action> {
 }
 
 /// scan prints the moments of each file. A file that cannot be read does not stop the ones behind it.
-priv fn scan(context: blood_cli.Context) needs { std.sys.Fs, std.sys.Stdio } fails { blood_cli.ExitError } {
+priv fn scan(context: blood_cli.Context) needs { std.Log, std.sys.Fs, std.sys.Stdio } fails { blood_cli.ExitError } {
     // Every path is a demo.
     if context.args().is_empty() { fail blood_cli.ExitError { code: 2, message: "usage: demomoments DEMO..." } }
     let failures: u64 = 0
     for path in context.args().view_of() {
         let done = try scan_file(path)
         if done is .Err(trouble) {
-            std.sys.Stdio.eprintln("demomoments: ${trouble.message}")
+            std.Log.log(.Error, "demomoments", trouble.message, [.Str("path", path)])
             failures += 1
         }
     }
@@ -36,7 +36,7 @@ priv fn scan(context: blood_cli.Context) needs { std.sys.Fs, std.sys.Stdio } fai
 }
 
 /// scan_file prints the moments of one file.
-priv fn scan_file(path: str) needs { std.sys.Fs, std.sys.Stdio } fails { s2replay.demo.file.Trouble } {
+priv fn scan_file(path: str) needs { std.Log, std.sys.Fs, std.sys.Stdio } fails { s2replay.demo.file.Trouble } {
     // The name of a demo is its path without the directories.
     let split = try path.rsplit_once("/")
     let name = if move split is .Ok(parts) { parts.after } else { path.clone() }
@@ -52,7 +52,9 @@ priv fn scan_file(path: str) needs { std.sys.Fs, std.sys.Stdio } fails { s2repla
     if played.is_ok() { write_end(mut moments) }
     print(moments.lines.view_of())?
     print(moments.later.view_of())?
-    if moments.malformed > 0 { std.sys.Stdio.eprintln("demomoments: $path: ${moments.malformed} messages are malformed and were left out") }
+    if moments.malformed > 0 {
+        std.Log.log(.Warn, "demomoments", "messages are malformed and were left out", [.Str("path", path), .Uint("malformed", moments.malformed)])
+    }
     played?
 }
 
@@ -66,7 +68,7 @@ priv fn print(bytes: [u8]) needs { std.sys.Stdio } fails { s2replay.demo.file.Tr
 
 /// main runs the command with the arguments of the process and returns the exit status.
 pub fn main() -> u8 {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.Log.Null, log.Stderr(log.Stderr.Config { format: .Auto, min_level: .Info }) } {
         let report = blood_cli.run(build(), std.os.args(), std.sys.Env.vars()) { _, context => try scan(context) }
         if !report.stderr.is_empty() { std.sys.Stdio.eprintln(report.stderr.trim_end()) }
         let is_written = (try std.sys.Stdio.write_out(report.stdout)).is_ok()

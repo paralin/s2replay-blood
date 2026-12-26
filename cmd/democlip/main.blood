@@ -29,7 +29,7 @@ priv fn build() -> blood_cli.App<Action> {
 }
 
 /// perform cuts a clip or prints fingerprints.
-priv fn perform(context: blood_cli.Context) needs { std.sys.Fs, std.sys.Stdio } fails { blood_cli.ExitError } {
+priv fn perform(context: blood_cli.Context) needs { std.Log, std.sys.Fs, std.sys.Stdio } fails { blood_cli.ExitError } {
     // A fingerprint needs no output file.
     let (args, out) = (context.args(), context.string("output"))
     let is_fingerprint = context.bool("fingerprint")
@@ -48,7 +48,9 @@ priv fn perform(context: blood_cli.Context) needs { std.sys.Fs, std.sys.Stdio } 
     let kept = try { s2replay.clip.file.cut(out, cuts, options)? } catch {
         s2replay.demo.file.Trouble { message } => fail blood_cli.ExitError { message },
     }
-    for class in kept { std.sys.Stdio.eprintln("democlip: could not read the baseline of class $class, so the clip has it as recorded") }
+    for class in kept {
+        std.Log.log(.Warn, "democlip", "could not read the baseline of class, so the clip has it as recorded", [.Uint("class", class.to_u64())])
+    }
 }
 
 /// print_fingerprints writes a line for each file.
@@ -82,7 +84,7 @@ priv fn parse_tick(text: str) -> Option<u32> {
 
 /// main runs the command with the arguments of the process and returns the exit status.
 pub fn main() -> u8 {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.Log.Null, log.Stderr(log.Stderr.Config { format: .Auto, min_level: .Info }) } {
         let report = blood_cli.run(build(), std.os.args(), std.sys.Env.vars()) { _, context => try perform(context) }
         if !report.stderr.is_empty() { std.sys.Stdio.eprintln(report.stderr.trim_end()) }
         let is_written = (try std.sys.Stdio.write_out(report.stdout)).is_ok()
